@@ -1,11 +1,9 @@
 package com.ayshriv.springai.controller;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
@@ -18,9 +16,11 @@ public class ChatMemoryChatController {
     }
 
     @GetMapping("/chat-memory")
-    public String chatMemory(@RequestParam("message") String message) {
+    public String chatMemory(@RequestHeader String username,
+            @RequestParam("message") String message) {
         return chatClient.prompt()
                 .user(message)
+                .advisors(SessionAdvisors.session(username))
                 .call()
                 .content();
     }
