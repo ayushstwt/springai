@@ -2,6 +2,8 @@ package com.ayshriv.springai.controller;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,6 +25,7 @@ public class RAGController {
     private final ChatClient chatClient;
     private final VectorStore vectorStore;
     private final ChatClient webSearchchatClient;
+    private final RetrievalAugmentationAdvisor retrievalAugmentationAdvisor;
 
     @Value("classpath:promptTemplates/systemPromptRandomDataTemplate.st")
     Resource promptTemplate;
@@ -30,10 +33,12 @@ public class RAGController {
     @Value("classpath:/promptTemplates/systemPromptTemplate.st")
     Resource hrSystemTemplate;
 
-    public RAGController(@Qualifier("chatMemoryChatClient") ChatClient chatClient, VectorStore vectorStore, @Qualifier("webSearchChatClient") ChatClient webSearchchatClient) {
+    public RAGController(@Qualifier("chatMemoryChatClient") ChatClient chatClient, VectorStore vectorStore, @Qualifier("webSearchRAGChatClient") ChatClient webSearchchatClient,
+                         RetrievalAugmentationAdvisor retrievalAugmentationAdvisor) {
         this.chatClient = chatClient;
         this.vectorStore = vectorStore;
         this.webSearchchatClient = webSearchchatClient;
+        this.retrievalAugmentationAdvisor = retrievalAugmentationAdvisor;
     }
 
     @GetMapping("/random/chat")
@@ -48,7 +53,8 @@ public class RAGController {
         String answer = chatClient.prompt()
 //                .system(promptSystemSpec -> promptSystemSpec.text(promptTemplate)
 //                        .param("documents", similarContext))
-                .advisors(a -> a.param(CONVERSATION_ID, username))
+                .advisors(SessionAdvisors.session(username))
+                .advisors(retrievalAugmentationAdvisor)
                 .user(message)
                 .call().content();
         return ResponseEntity.ok(answer);
@@ -67,7 +73,8 @@ public class RAGController {
         String answer = chatClient.prompt()
 //                .system(promptSystemSpec -> promptSystemSpec.text(hrSystemTemplate)
 //                        .param("documents", similarContext))
-                .advisors(a -> a.param(CONVERSATION_ID, username))
+                .advisors(SessionAdvisors.session(username))
+                .advisors(retrievalAugmentationAdvisor)
                 .user(message)
                 .call().content();
         return ResponseEntity.ok(answer);

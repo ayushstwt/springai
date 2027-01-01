@@ -11,6 +11,7 @@ import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
 import org.springframework.http.HttpHeaders;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
@@ -25,11 +26,16 @@ public class WebSearchDocumentRetriever implements DocumentRetriever {
     private static final int DEFAULT_RESULT_LIMIT = 5;
     private final int resultLimit;
     private final RestClient restClient;
+    private final boolean apiKeyPresent;
 
     public WebSearchDocumentRetriever(RestClient.Builder clientBuilder, int resultLimit) {
         Assert.notNull(clientBuilder, "clientBuilder cannot be null");
         String apiKey = System.getenv(TAVILY_API_KEY);
-        Assert.hasText(apiKey, "Environment variable " + TAVILY_API_KEY + " must be set");
+        // Checked again in retrieve(), so the app can still start without web search configured.
+        this.apiKeyPresent = StringUtils.hasText(apiKey);
+        if (!apiKeyPresent) {
+            logger.warn("{} is not set; web search requests will fail", TAVILY_API_KEY);
+        }
         this.restClient = clientBuilder
                 .baseUrl(TAVILY_BASE_URL)
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
@@ -49,8 +55,9 @@ public class WebSearchDocumentRetriever implements DocumentRetriever {
      */
     @Override
     public List<Document> retrieve(Query query) {
-        logger.info("Processing query: {}", query.text());
         Assert.notNull(query, "query cannot be null");
+        Assert.state(apiKeyPresent, "Environment variable " + TAVILY_API_KEY + " must be set to use web search");
+        logger.info("Processing query: {}", query.text());
 
         String q = query.text();
         Assert.hasText(q, "query.text() cannot be empty");
